@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>أخبار-لاب</title>
+<title>أخبار-لاب: أخبار العراق</title>
 <style>
 :root{color-scheme:light dark;--bg:#eef2f6;--card:#fff;--fg:#132230;--mut:#546576;--acc:#1457a8;--on:#fff;--r:12px}
 @media(prefers-color-scheme:dark){:root{--bg:#0e1823;--card:#182634;--fg:#e9f0f7;--mut:#9fb0c1;--acc:#7db8ff;--on:#0e1823}}
@@ -16,7 +16,9 @@ h2{margin:0;font-size:1.05rem;line-height:1.7;unicode-bidi:plaintext}
 small{color:var(--mut)}
 button,input{font:inherit;border:2px solid var(--acc);border-radius:var(--r);padding:.5rem 1rem;background:var(--card);color:var(--fg)}
 button{cursor:pointer}
-input{width:100%;margin:.75rem 0}
+input,select{width:100%;margin:.75rem 0 0}
+select{font:inherit;border:2px solid var(--acc);border-radius:var(--r);padding:.5rem;background:var(--card);color:var(--fg)}
+nav{margin-top:.75rem}
 nav{display:flex;flex-wrap:wrap;gap:.5rem}
 button[aria-pressed=true]{background:var(--acc);color:var(--on)}
 #list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,19rem),1fr));gap:.75rem;margin-top:1rem}
@@ -34,19 +36,23 @@ dialog a{color:var(--acc);margin-inline-start:1rem}
 <div class="top"><h1>أخبار-لاب</h1><button id="size">تكبير الخط</button></div>
 <small id="status">جارٍ تحميل الأخبار…</small>
 <input id="q" type="search" placeholder="ابحث في الأخبار" aria-label="ابحث في الأخبار">
+<select id="place" aria-label="المحافظة"><option value="">كل المحافظات</option></select>
 <nav id="nav"></nav>
 <main id="list"></main>
 </div>
 <dialog id="box">
 <h2 id="t"></h2><small id="m"></small><p id="s"></p>
-<button id="close">رجوع</button><a id="src" target="_blank" rel="noopener">المصدر الأصلي</a>
+<button id="close">رجوع</button> <button id="save"></button> <button id="share">مشاركة</button><a id="src" target="_blank" rel="noopener">المصدر الأصلي</a>
 </dialog>
 <script>
-let items=[],current="الكل",big=false;
+let items=[],current="الكل",big=false,saved=[],opened;
+try{saved=JSON.parse(localStorage.getItem("saved"))||[]}catch(e){}
+const isSaved=i=>saved.some(s=>s.link===i.link);
 const $=id=>document.getElementById(id);
 const el=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;return e};
 const meta=i=>i.source+(i.time?"، "+new Date(i.time).toLocaleString("ar",{dateStyle:"medium",timeStyle:"short"}):"");
 function open(i){
+  opened=i;$("save").textContent=isSaved(i)?"إزالة من المحفوظات":"حفظ";
   $("t").textContent=i.title;$("m").textContent=meta(i);
   $("s").textContent=i.summary||"لا يوفر المصدر ملخصًا لهذا الخبر.";
   if(/^https?:/.test(i.link))$("src").href=i.link;else $("src").removeAttribute("href");
@@ -54,20 +60,29 @@ function open(i){
 }
 function show(){
   const q=$("q").value.trim().toLowerCase();
-  const found=items.filter(i=>(current==="الكل"||i.category===current)&&(i.title+" "+i.summary).toLowerCase().includes(q)).slice(0,60);
+  const p=$("place").value;
+  const found=(current==="المحفوظات"?saved:items).filter(i=>(current==="الكل"||current==="المحفوظات"||i.category===current)&&(!p||(i.places||[]).includes(p))&&(i.title+" "+i.summary).toLowerCase().includes(q)).slice(0,60);
   $("list").replaceChildren(...found.map(i=>{
     const b=el("button","");b.className="card";b.append(el("h2",i.title),el("small",meta(i)));b.onclick=()=>open(i);return b}));
-  if(!found.length&&items.length)$("list").append(el("p","لا توجد أخبار مطابقة. جرّب كلمة أخرى."));
+  if(!found.length&&(items.length||current==="المحفوظات"))$("list").append(el("p","لا توجد أخبار مطابقة. جرّب كلمة أخرى."));
   for(const b of $("nav").children)b.setAttribute("aria-pressed",b.textContent===current);
 }
-$("q").oninput=show;
+$("q").oninput=show;$("place").onchange=show;
+$("save").onclick=()=>{
+  saved=isSaved(opened)?saved.filter(s=>s.link!==opened.link):[opened,...saved];
+  try{localStorage.setItem("saved",JSON.stringify(saved))}catch(e){}
+  $("save").textContent=isSaved(opened)?"إزالة من المحفوظات":"حفظ";show()};
+$("share").onclick=async()=>{
+  const text=opened.title+"\n"+opened.link;
+  try{if(navigator.share)await navigator.share({text});else{await navigator.clipboard.writeText(text);$("share").textContent="تم النسخ"}}catch(e){}};
 $("size").onclick=()=>{big=!big;document.documentElement.style.fontSize=big?"125%":"";$("size").textContent=big?"تصغير الخط":"تكبير الخط"};
 $("close").onclick=()=>$("box").close();
 $("box").onclose=()=>{if(location.hash==="#news")history.back()};
 onpopstate=()=>{if($("box").open)$("box").close()};
 fetch("news.json",{cache:"no-store"}).then(r=>r.json()).then(d=>{
   items=d.items;
-  for(const c of ["الكل",...new Set(items.map(i=>i.category))]){
+  for(const n of [...new Set(items.flatMap(i=>i.places||[]))].sort((a,b)=>a.localeCompare(b,"ar")))$("place").append(el("option",n));
+  for(const c of ["الكل",...new Set(items.map(i=>i.category)),"المحفوظات"]){
     const b=el("button",c);b.onclick=()=>{current=c;show()};$("nav").append(b)}
   $("status").textContent="آخر تحديث: "+new Date(d.updated).toLocaleString("ar");show();
 }).catch(()=>$("status").textContent="تعذّر تحميل الأخبار. أعد فتح الصفحة بعد قليل.");
