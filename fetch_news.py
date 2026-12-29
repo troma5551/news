@@ -27,7 +27,10 @@ def parse(data, category, source):
             time = parsedate_to_datetime(item.findtext("pubDate")).astimezone(timezone.utc).isoformat()
         except (TypeError, ValueError):
             time = ""
-        out.append(dict(category=category, source=source, title=title, link=link, time=time))
+        text = re.sub(r"<[^>]+>", " ", item.findtext("description") or "")
+        text = " ".join(html.unescape(text).split())
+        summary = text[:300].rsplit(" ", 1)[0] + "…" if len(text) > 300 else text
+        out.append(dict(summary=summary, category=category, source=source, title=title, link=link, time=time))
     return out
 
 def main():

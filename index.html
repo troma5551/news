@@ -3,37 +3,68 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>أخبار اليوم</title>
+<title>أخبار-لاب</title>
 <style>
-:root{color-scheme:light dark;--bg:#f3f6f8;--card:#fff;--fg:#14222e;--mut:#566775;--acc:#0b6e69;--line:#d5dee5}
-@media(prefers-color-scheme:dark){:root{--bg:#0f1a22;--card:#172631;--fg:#e8eff4;--mut:#9db0bd;--acc:#4fc3b8;--line:#2a3d4b}}
-body{margin:0;background:var(--bg);color:var(--fg);font:1.05rem/1.8 Tahoma,"Noto Sans Arabic",sans-serif}
-header,main{max-width:40rem;margin:auto;padding:1rem}
-h1{margin:0;font-size:2rem}
-small,#status{color:var(--mut)}
-nav{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.75rem}
-button{font:inherit;padding:.6rem 1.1rem;border:2px solid var(--acc);border-radius:.5rem;background:none;color:var(--fg);cursor:pointer}
-button[aria-pressed=true]{background:var(--acc);color:var(--bg)}
-article{background:var(--card);border-bottom:1px solid var(--line);padding:.9rem 1rem}
-article a{display:block;color:inherit;text-decoration:none;font-weight:bold;unicode-bidi:plaintext}
-a:focus-visible,button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+:root{color-scheme:light dark;--bg:#eef2f6;--card:#fff;--fg:#132230;--mut:#546576;--acc:#1457a8;--on:#fff;--r:12px}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1823;--card:#182634;--fg:#e9f0f7;--mut:#9fb0c1;--acc:#7db8ff;--on:#0e1823}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:1rem/1.8 Tahoma,"Noto Sans Arabic",sans-serif}
+.wrap{max-width:70rem;margin:auto;padding:1rem}
+.top{display:flex;justify-content:space-between;align-items:center;gap:1rem}
+h1{margin:0;font-size:1.9rem;color:var(--acc)}
+h2{margin:0;font-size:1.05rem;line-height:1.7;unicode-bidi:plaintext}
+small{color:var(--mut)}
+button,input{font:inherit;border:2px solid var(--acc);border-radius:var(--r);padding:.5rem 1rem;background:var(--card);color:var(--fg)}
+button{cursor:pointer}
+input{width:100%;margin:.75rem 0}
+nav{display:flex;flex-wrap:wrap;gap:.5rem}
+button[aria-pressed=true]{background:var(--acc);color:var(--on)}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,19rem),1fr));gap:.75rem;margin-top:1rem}
+.card{display:flex;flex-direction:column;justify-content:space-between;gap:.5rem;text-align:start;border-color:transparent;padding:1rem}
+.card:hover{border-color:var(--acc)}
+dialog{width:min(40rem,94vw);max-height:90vh;border:0;border-radius:var(--r);padding:1.25rem;background:var(--card);color:var(--fg)}
+dialog::backdrop{background:#000a}
+dialog p{unicode-bidi:plaintext;font-size:1.1em}
+dialog a{color:var(--acc);margin-inline-start:1rem}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 </style>
 </head>
 <body>
-<header><h1>أخبار اليوم</h1><div id="status">جارٍ تحميل الأخبار…</div><nav id="nav"></nav></header>
+<div class="wrap">
+<div class="top"><h1>أخبار-لاب</h1><button id="size">تكبير الخط</button></div>
+<small id="status">جارٍ تحميل الأخبار…</small>
+<input id="q" type="search" placeholder="ابحث في الأخبار" aria-label="ابحث في الأخبار">
+<nav id="nav"></nav>
 <main id="list"></main>
+</div>
+<dialog id="box">
+<h2 id="t"></h2><small id="m"></small><p id="s"></p>
+<button id="close">رجوع</button><a id="src" target="_blank" rel="noopener">المصدر الأصلي</a>
+</dialog>
 <script>
-let items=[],current="الكل";
+let items=[],current="الكل",big=false;
 const $=id=>document.getElementById(id);
 const el=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;return e};
+const meta=i=>i.source+(i.time?"، "+new Date(i.time).toLocaleString("ar",{dateStyle:"medium",timeStyle:"short"}):"");
+function open(i){
+  $("t").textContent=i.title;$("m").textContent=meta(i);
+  $("s").textContent=i.summary||"لا يوفر المصدر ملخصًا لهذا الخبر.";
+  if(/^https?:/.test(i.link))$("src").href=i.link;else $("src").removeAttribute("href");
+  history.pushState(null,"","#news");$("box").showModal();
+}
 function show(){
-  $("list").replaceChildren(...items.filter(i=>current==="الكل"||i.category===current).slice(0,60).map(i=>{
-    const a=el("article",""),l=el("a",i.title);
-    if(/^https?:/.test(i.link)){l.href=i.link;l.target="_blank";l.rel="noopener"}
-    const when=i.time?new Date(i.time).toLocaleString("ar",{dateStyle:"medium",timeStyle:"short"}):"";
-    a.append(l,el("small",i.source+(when?"، "+when:"")));return a}));
+  const q=$("q").value.trim().toLowerCase();
+  const found=items.filter(i=>(current==="الكل"||i.category===current)&&(i.title+" "+i.summary).toLowerCase().includes(q)).slice(0,60);
+  $("list").replaceChildren(...found.map(i=>{
+    const b=el("button","");b.className="card";b.append(el("h2",i.title),el("small",meta(i)));b.onclick=()=>open(i);return b}));
+  if(!found.length&&items.length)$("list").append(el("p","لا توجد أخبار مطابقة. جرّب كلمة أخرى."));
   for(const b of $("nav").children)b.setAttribute("aria-pressed",b.textContent===current);
 }
+$("q").oninput=show;
+$("size").onclick=()=>{big=!big;document.documentElement.style.fontSize=big?"125%":"";$("size").textContent=big?"تصغير الخط":"تكبير الخط"};
+$("close").onclick=()=>$("box").close();
+$("box").onclose=()=>{if(location.hash==="#news")history.back()};
+onpopstate=()=>{if($("box").open)$("box").close()};
 fetch("news.json",{cache:"no-store"}).then(r=>r.json()).then(d=>{
   items=d.items;
   for(const c of ["الكل",...new Set(items.map(i=>i.category))]){
